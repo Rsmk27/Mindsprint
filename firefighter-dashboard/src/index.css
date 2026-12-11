@@ -1,0 +1,237 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --color-bg: #080b11;
+  --color-surface: #0f141e;
+  --color-card: #131926;
+  --color-border: rgba(148, 163, 184, 0.14);
+  --color-accent: #ff5a1f;
+  --color-safe: #10b981;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(255, 90, 31, 0.12), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(56, 189, 248, 0.06), transparent);
+  color: #f1f5f9;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactical subtle grid background utility */
+.bg-tactical-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f17;
+}
+::-webkit-scrollbar-thumb {
+  background: #243044;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #384966;
+}
+
+/* MapLibre dark tactical overrides */
+.maplibregl-canvas {
+  background: #0d121b;
+}
+
+.maplibregl-ctrl-group {
+  background: rgba(15, 20, 30, 0.88) !important;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+.maplibregl-ctrl-group button {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(148, 163, 184, 0.15) !important;
+}
+
+.maplibregl-ctrl-group button:hover {
+  background: rgba(255, 90, 31, 0.18) !important;
+}
+
+.maplibregl-ctrl-icon {
+  filter: invert(0.9) brightness(1.1);
+}
+
+.maplibregl-popup-content {
+  background: #0f141e !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55) !important;
+  padding: 10px 12px !important;
+}
+
+.maplibregl-popup-close-button {
+  color: #94a3b8 !important;
+  padding: 4px 8px !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: #0f141e !important;
+  border-bottom-color: #0f141e !important;
+}
+
+.maplibregl-ctrl-attrib {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  background: rgba(8, 11, 17, 0.72) !important;
+  color: #94a3b8 !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
+
+/* Custom Firefighter Map Marker */
+.ff-marker-host {
+  position: relative;
+  width: 48px;
+  height: 60px;
+  cursor: pointer;
+  transform: translate(-50%, -100%);
+}
+
+.ff-marker-root {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.ff-marker-core {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 22px rgba(255, 90, 31, 0.65), 0 8px 18px rgba(0, 0, 0, 0.45);
+  animation: ff-pulse 1.8s ease-in-out infinite;
+  user-select: none;
+}
+
+.ff-marker-tail {
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 11px solid #ff5a1f;
+  margin-top: -1px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+.ff-marker-label {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f8fafc;
+  background: rgba(15, 20, 30, 0.94);
+  border: 1px solid rgba(255, 90, 31, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.ff-marker-host:hover .ff-marker-label {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.ff-marker-live .ff-marker-core {
+  background: radial-gradient(circle at 35% 30%, #fdba74 0%, #ff5a1f 80%);
+}
+
+.ff-marker-live .ff-marker-tail {
+  border-top-color: #ff5a1f;
+}
+
+.ff-marker-default .ff-marker-core {
+  background: radial-gradient(circle at 35% 30%, #7dd3fc 0%, #0284c7 80%);
+  box-shadow: 0 0 20px rgba(14, 165, 233, 0.55), 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.ff-marker-default .ff-marker-tail {
+  border-top-color: #0284c7;
+}
+
+@keyframes ff-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pulse-border {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+  70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.animate-pulse-border {
+  animation: pulse-border 1.8s infinite;
+}
+
+/* Recharts dark overrides */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: rgba(148, 163, 184, 0.1);
+}
+.recharts-text {
+  font-family: 'JetBrains Mono', monospace;
+}
