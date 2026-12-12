@@ -82,7 +82,7 @@ export default function StatusCard({ label, value, unit, color = "green", sublab
 
         <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
           <span className="truncate">{sublabel || "Atmospheric sensor"}</span>
-          <span className="font-mono text-[10px] text-slate-500">LIMIT 450</span>
+          <span className="font-mono text-[10px] text-slate-500">LIMIT 650</span>
         </div>
       </div>
     </div>

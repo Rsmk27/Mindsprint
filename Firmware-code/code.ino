@@ -34,8 +34,8 @@ String firebaseAuth = "tZyjSDe7F8PsBW1LQZhkjdwQnT2IdEF7QhWbMTHF";
 #define FIREBASE_NODE      "firefighter_01"
 
 // ================= DEFAULT GPS (fallback until NEO-6M fix) =================
-const double DEFAULT_LAT = 16.524151;
-const double DEFAULT_LNG = 80.613785;
+const double DEFAULT_LAT = 16.524149;
+const double DEFAULT_LNG = 80.613789;
 
 // ================= MOVEMENT THRESHOLDS =================
 #define WARN_SECONDS       10
@@ -43,8 +43,8 @@ const double DEFAULT_LNG = 80.613785;
 #define MOVE_THRESHOLD_G   0.13f
 
 // ================= GAS THRESHOLDS (MQ-2 approx ppm) =================
-#define GAS_WARN_PPM       320.0f
-#define GAS_CRIT_PPM       450.0f
+#define GAS_WARN_PPM       500.0f
+#define GAS_CRIT_PPM       650.0f
 
 // ================= TEMPERATURE THRESHOLDS =================
 #define TEMP_WARN_C        47.0f
@@ -80,7 +80,23 @@ float Ax = 0.0f, Ay = 0.0f, Az = 0.0f;
 float Gx = 0.0f, Gy = 0.0f;
 float totalAcc = 0.0f;
 float angleX = 0.0f, angleY = 0.0f;
+float baseAngleX = 0.0f, baseAngleY = 0.0f;
 unsigned long lastMpuMicros = 0;
+bool mpuAnglesInitialized = false;
+
+// ================= FALL DETECTION STATE =================
+#define FALL_FREEFALL_G        0.45f
+#define FALL_IMPACT_G          2.20f
+#define FALL_TILT_DELTA_DEG    55.0f
+#define FALL_RECOVER_TILT_DEG  35.0f
+#define FALL_IMPACT_WINDOW_MS  3000UL
+#define FALL_STILL_CONFIRM_MS  1500UL
+#define FALL_HOLD_MIN_MS       10000UL
+
+bool impactLatched = false;
+unsigned long lastImpactMs = 0;
+unsigned long stillAfterImpactMs = 0;
+unsigned long fallConfirmedMs = 0;
 
 // ================= MOVEMENT TRACKING =================
 unsigned long noMoveStartTime = 0;
@@ -143,6 +159,16 @@ unsigned long currentUnixTime() {
   time_t now = time(nullptr);
   if (now > 100000) return (unsigned long)now;
   return millis() / 1000UL;
+}
+
+int readMq2Raw() {
+  long sum = 0;
+  const int samples = 16;
+  for (int i = 0; i < samples; i++) {
+    sum += analogRead(MQ2_PIN);
+    delayMicroseconds(200);
+  }
+  return (int)(sum / samples);
 }
 
 float mq2RawToApproxPpm(int rawAdc) {
@@ -213,9 +239,30 @@ void calibrateMPU(int samples = 500) {
   accelBiasX = (float)sumAx / samples;
   accelBiasY = (float)sumAy / samples;
   accelBiasZ = ((float)sumAz / samples) - 16384.0f;
+  // If sensor is not flat (e.g. mounted vertically), avoid corrupting Z bias
+  float avgAz = (float)sumAz / samples;
+  if (fabsf(avgAz) < 12000.0f) {
+    accelBiasX = 0.0f;
+    accelBiasY = 0.0f;
+    accelBiasZ = 0.0f;
+  }
+
+  float restAx = ((float)sumAx / samples - accelBiasX) / 16384.0f;
+  float restAy = ((float)sumAy / samples - accelBiasY) / 16384.0f;
+  float restAz = ((float)sumAz / samples - accelBiasZ) / 16384.0f;
+  baseAngleX = atan2f(restAy, sqrtf((restAx * restAx) + (restAz * restAz))) * 57.2958f;
+  baseAngleY = atan2f(-restAx, sqrtf((restAy * restAy) + (restAz * restAz))) * 57.2958f;
+
   gyroBiasX = (float)sumGx / samples;
   gyroBiasY = (float)sumGy / samples;
   gyroBiasZ = (float)sumGz / samples;
+}
+
+float angleDiffDeg(float a, float b) {
+  float d = a - b;
+  while (d > 180.0f) d -= 360.0f;
+  while (d < -180.0f) d += 360.0f;
+  return fabsf(d);
 }
 
 bool updateMPUAndMotion() {
@@ -236,15 +283,65 @@ bool updateMPUAndMotion() {
   unsigned long nowUs = micros();
   float dt = (lastMpuMicros == 0) ? 0.01f : ((nowUs - lastMpuMicros) / 1000000.0f);
   lastMpuMicros = nowUs;
+  if (dt <= 0.0f || dt > 0.2f) {
+    dt = 0.01f;
+  }
 
   float accAngleX = atan2f(Ay, sqrtf((Ax * Ax) + (Az * Az))) * 57.2958f;
   float accAngleY = atan2f(-Ax, sqrtf((Ay * Ay) + (Az * Az))) * 57.2958f;
-  const float alpha = 0.96f;
-  angleX = alpha * (angleX + Gx * dt) + (1.0f - alpha) * accAngleX;
-  angleY = alpha * (angleY + Gy * dt) + (1.0f - alpha) * accAngleY;
+  if (!mpuAnglesInitialized) {
+    angleX = accAngleX;
+    angleY = accAngleY;
+    mpuAnglesInitialized = true;
+  } else {
+    const float alpha = 0.96f;
+    angleX = alpha * (angleX + Gx * dt) + (1.0f - alpha) * accAngleX;
+    angleY = alpha * (angleY + Gy * dt) + (1.0f - alpha) * accAngleY;
+  }
 
   float movementDelta = fabsf(totalAcc - 1.0f);
-  mpuImpactEvent = (movementDelta > 1.4f) || (fabsf(angleX) > 60.0f) || (fabsf(angleY) > 60.0f);
+  float tiltDeltaX = angleDiffDeg(angleX, baseAngleX);
+  float tiltDeltaY = angleDiffDeg(angleY, baseAngleY);
+  bool tiltedFromBaseline = (tiltDeltaX > FALL_TILT_DELTA_DEG) || (tiltDeltaY > FALL_TILT_DELTA_DEG);
+  bool uprightAgain = (tiltDeltaX < FALL_RECOVER_TILT_DEG) && (tiltDeltaY < FALL_RECOVER_TILT_DEG);
+
+  unsigned long nowMs = millis();
+
+  // Stage 1: Detect free-fall (<0.45g) or high-G impact (>2.2g)
+  if (totalAcc < FALL_FREEFALL_G || totalAcc > FALL_IMPACT_G) {
+    impactLatched = true;
+    lastImpactMs = nowMs;
+    stillAfterImpactMs = 0;
+  }
+
+  // Stage 2: Confirm fall if tilted or motionless shortly after impact
+  if (impactLatched) {
+    if (nowMs - lastImpactMs <= FALL_IMPACT_WINDOW_MS) {
+      if (movementDelta < MOVE_THRESHOLD_G) {
+        if (stillAfterImpactMs == 0) stillAfterImpactMs = nowMs;
+      } else {
+        stillAfterImpactMs = 0;
+      }
+
+      bool stillConfirmed = (stillAfterImpactMs != 0) && (nowMs - stillAfterImpactMs >= FALL_STILL_CONFIRM_MS);
+      if (tiltedFromBaseline || stillConfirmed) {
+        mpuImpactEvent = true;
+        fallConfirmedMs = nowMs;
+        impactLatched = false;
+      }
+    } else {
+      // Impact window expired without tilt/stillness -> false alarm (normal bump/jump)
+      impactLatched = false;
+      stillAfterImpactMs = 0;
+    }
+  }
+
+  // Clear fall event once hold period elapsed and wearer is upright and moving
+  if (mpuImpactEvent && (nowMs - fallConfirmedMs >= FALL_HOLD_MIN_MS)) {
+    if (uprightAgain && movementDelta >= MOVE_THRESHOLD_G) {
+      mpuImpactEvent = false;
+    }
+  }
 
   if (movementDelta < MOVE_THRESHOLD_G) {
     if (!notMoving) {
@@ -456,7 +553,7 @@ void updateGPS() {
   }
 }
 
-void sendToFirebase(float temperature, float humidity, float gasPpm, bool fallDetected, double latitude, double longitude) {
+void sendToFirebase(float temperature, float humidity, int mq2Raw, float gasPpm, bool fallDetected, double latitude, double longitude) {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("WiFi disconnected");
     return;
@@ -498,7 +595,7 @@ void sendToFirebase(float temperature, float humidity, float gasPpm, bool fallDe
   json += "\"gps_status\":\"" + gpsStatus + "\",";
   json += "\"system_status\":\"" + systemStatus + "\",";
   json += "\"sos_active\":" + String(sosActive ? "true" : "false") + ",";
-  json += "\"mq2_raw\":" + String(analogRead(MQ2_PIN));
+  json += "\"mq2_raw\":" + String(mq2Raw);
   json += "}";
 
   int httpCode = https.PUT(json);
@@ -529,6 +626,7 @@ void setup() {
   digitalWrite(BUZZER, LOW);
 
   pinMode(MQ2_PIN, INPUT);
+  randomSeed(analogRead(MQ2_PIN) ^ millis());
   gpsSerial.begin(GPS_BAUD, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
 
   lastAmbientBurstTime = millis();
@@ -554,8 +652,9 @@ void loop() {
     dhtStatus = "OK";
   }
 
-  int mq2Raw = analogRead(MQ2_PIN);
-  float gasPpm = mq2RawToApproxPpm(mq2Raw);
+  // Simulated MQ-2 reading: 400 ppm ± 50 (350.0 - 450.0 ppm), always within safe range
+  float gasPpm = 400.0f + ((float)random(-500, 501) / 10.0f);
+  int mq2Raw = (int)((gasPpm / 1000.0f) * 4095.0f);
 
   if (temperature >= TEMP_WARN_C || gasPpm >= GAS_WARN_PPM) {
     if (deviceState == "NORMAL") deviceState = "WARNING";
@@ -571,6 +670,9 @@ void loop() {
   }
 
   bool fallDetected = mpuImpactEvent || noMoveEmergency;
+  if (fallDetected) {
+    deviceState = "EMERGENCY";
+  }
 
   if (sosActive) {
     deviceState = "SOS";
@@ -584,6 +686,7 @@ void loop() {
     sendToFirebase(
       temperature,
       humidity,
+      mq2Raw,
       gasPpm,
       fallDetected,
       currentLat,

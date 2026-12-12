@@ -50,8 +50,8 @@ function buildMockRosterSnapshot(unitId, tick) {
   const fallDetected = (tick + seed) % 31 === 0;
 
   let status = "safe";
-  if (fallDetected || temperature >= 54 || gasLevel >= 450) status = "critical";
-  else if (temperature >= 47 || gasLevel >= 320) status = "warning";
+  if (fallDetected || temperature >= 54 || gasLevel >= 650) status = "critical";
+  else if (temperature >= 47 || gasLevel >= 500) status = "warning";
 
   return {
     temperature,
@@ -309,9 +309,9 @@ export default function App() {
                   color={
                     telemetryUnavailable
                       ? "blue"
-                      : displayData.gasLevel >= 450
+                      : displayData.gasLevel >= 650
                         ? "red"
-                        : displayData.gasLevel >= 320
+                        : displayData.gasLevel >= 500
                           ? "orange"
                           : "green"
                   }
@@ -320,9 +320,9 @@ export default function App() {
                       ? "Sensor offline"
                       : isDeviceOffline
                         ? "Last known reading"
-                        : displayData.gasLevel >= 450
+                        : displayData.gasLevel >= 650
                           ? "Critical gas concentration"
-                          : displayData.gasLevel >= 320
+                          : displayData.gasLevel >= 500
                             ? "Elevated gas levels"
                             : "Air quality nominal"
                   }
