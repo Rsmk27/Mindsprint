@@ -8,6 +8,7 @@ const BASE_DEMO = {
   humidity: 68,
   gasLevel: 240,
   fallDetected: false,
+  sosActive: false,
   gps: { lat: 16.524149, lng: 80.613789 },
   gpsFallback: true,
   status: "safe",
@@ -41,6 +42,7 @@ function buildDemoSnapshot(tick, seed = 0) {
     humidity,
     gasLevel,
     fallDetected: false,
+    sosActive: false,
     gps: BASE_DEMO.gps,
     gpsFallback: true,
     status,
@@ -147,14 +149,17 @@ export function useFirefighterData(firefighterId = "firefighter_01", initialMode
           const raw = snapshot.val();
           const rawGps = raw.gps;
           const hasValidGps = rawGps?.lat != null && rawGps?.lng != null;
+          const isSos = Boolean(raw.sos_active) || raw.device_state === "SOS";
+          const rawStatus = raw.status ?? "unknown";
           const parsed = {
             temperature: raw.temperature ?? null,
             humidity: raw.humidity ?? null,
             gasLevel: raw.gas_ppm ?? raw.gas_level ?? raw.gasLevel ?? null,
             fallDetected: raw.fall_detected ?? null,
+            sosActive: isSos,
             gps: hasValidGps ? rawGps : { lat: 16.524149, lng: 80.613789 },
             gpsFallback: !hasValidGps,
-            status: raw.status ?? "unknown",
+            status: rawStatus !== "offline" && isSos ? "sos" : rawStatus,
             state: raw.state ?? null,
             deviceState: raw.device_state ?? null,
             lastUpdated: raw.last_updated ?? Math.floor(Date.now() / 1000),

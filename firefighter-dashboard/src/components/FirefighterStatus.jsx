@@ -21,6 +21,17 @@ const STATUS_CONFIG = {
     desc: "Elevated exposure — monitor unit closely",
     pulsing: false,
   },
+  sos: {
+    label: "SOS",
+    short: "SOS",
+    color: "text-rose-400",
+    border: "border-rose-500/75",
+    glow: "from-rose-600/30 to-transparent",
+    badge: "bg-rose-600/30 text-rose-200 border-rose-500/70",
+    dot: "bg-rose-500 animate-ping",
+    desc: "Manual SOS distress button pressed — immediate dispatch!",
+    pulsing: true,
+  },
   critical: {
     label: "CRITICAL",
     short: "CRIT",

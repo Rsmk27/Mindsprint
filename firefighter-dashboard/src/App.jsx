@@ -1,8 +1,7 @@
-import { useState, useEffect } from "react";
-import { Toaster } from "react-hot-toast";
+import { useState, useEffect, useRef } from "react";
+import toast, { Toaster } from "react-hot-toast";
 import { useFirefighterData } from "./hooks/useFirefighterData";
 import StatusCard from "./components/StatusCard";
-import FallAlert from "./components/FallAlert";
 import GPSMap from "./components/GPSMap";
 import TempHumidityCard from "./components/TempHumidityCard";
 import FirefighterStatus from "./components/FirefighterStatus";
@@ -23,6 +22,7 @@ const STATUS_BADGE_MAP = {
   safe: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   warning: "bg-amber-500/15 text-amber-300 border-amber-500/35",
   critical: "bg-red-500/20 text-red-300 border-red-500/45",
+  sos: "bg-rose-600/30 text-rose-200 border-rose-500/70",
   offline: "bg-slate-800 text-slate-400 border-slate-700",
   unknown: "bg-slate-800 text-slate-400 border-slate-700",
 };
@@ -31,6 +31,7 @@ const STATUS_DOT_MAP = {
   safe: "bg-emerald-400",
   warning: "bg-amber-400",
   critical: "bg-red-500 animate-ping",
+  sos: "bg-rose-500 animate-ping",
   offline: "bg-slate-500",
   unknown: "bg-slate-500",
 };
@@ -144,6 +145,17 @@ export default function App() {
 
   const isDemo = mode === "demo";
   const isDeviceOffline = data?.status === "offline";
+  const isSosActive = Boolean(data?.sosActive) && !isDeviceOffline;
+  const prevSosRef = useRef(false);
+
+  useEffect(() => {
+    if (isSosActive && !prevSosRef.current) {
+      toast.error(`SOS DISTRESS SIGNAL — ${activeUnit.label} pressed SOS button!`, {
+        duration: 6000,
+      });
+    }
+    prevSosRef.current = isSosActive;
+  }, [isSosActive, activeUnit.label]);
   const telemetryUnavailable =
     isDeviceOffline &&
     data?.temperature == null &&
@@ -187,6 +199,21 @@ export default function App() {
 
       {/* ── DEMO BANNER ── */}
       {isDemo && <DemoBanner error={error} onGoLive={toggleMode} />}
+
+      {/* ── SOS EMERGENCY BANNER ── */}
+      {isSosActive && (
+        <div className="bg-rose-950/90 border-b border-rose-500/60 px-4 py-2 flex flex-wrap items-center justify-between gap-2 animate-pulse">
+          <div className="flex items-center gap-2.5 text-xs font-mono font-bold text-rose-100">
+            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />
+            <span>
+              SOS DISTRESS ACTIVE — {activeUnit.label} MANUAL SOS BUTTON PRESSED
+            </span>
+          </div>
+          <span className="text-[11px] font-mono text-rose-200">
+            GPS: {displayData?.gps?.lat?.toFixed(6)}, {displayData?.gps?.lng?.toFixed(6)}
+          </span>
+        </div>
+      )}
 
       {/* ── MAIN WORKSPACE ── */}
       <main className="flex-1 w-full p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 lg:overflow-hidden">
@@ -294,8 +321,8 @@ export default function App() {
 
           {!loading && displayData && (
             <>
-              {/* ROW 1: 4-Column Telemetry Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 flex-shrink-0">
+              {/* ROW 1: 3-Column Telemetry Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 flex-shrink-0">
                 <TempHumidityCard
                   temperature={displayData.temperature}
                   humidity={displayData.humidity}
@@ -329,8 +356,6 @@ export default function App() {
                 />
 
                 <FirefighterStatus status={displayData.status} />
-
-                <FallAlert fallDetected={Boolean(displayData.fallDetected)} />
               </div>
 
               {/* ROW 2: Map + Thermal History */}
